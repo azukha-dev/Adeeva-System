@@ -92,6 +92,7 @@
         .nav-btn.active .nav-ico { background:rgba(201,168,76,.22);transform:translateY(-1px); }
         .nav-btn.active p { font-weight:700; }
         .nav-btn:active { transform:scale(.92); }
+        div.nav-bar { display:none !important; }
 
         /* ═══ HEADER ═══ */
         .app-header { position:sticky;top:0;z-index:40;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(12px + env(safe-area-inset-top,0px)) 18px 12px;background:rgba(255,255,255,.84);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border-bottom:1px solid rgba(180,140,60,.2); }
@@ -990,12 +991,44 @@
                     <span class="hub-ico"><i class="fa-solid fa-book-open"></i></span>
                     <span class="hub-title">BOPS</span><span class="hub-sub" id="hubSub_bops">Operasional</span>
                 </button>
+                <button class="hub-card" id="hubCard_solar" onclick="switchPage('solar')">
+                    <span class="hub-ico"><i class="fa-solid fa-gauge"></i></span>
+                    <span class="hub-title">Jatah Solar</span><span class="hub-sub">Rasio BBM</span>
+                </button>
                 <button class="hub-card" id="hubCard_costdriver" onclick="switchPage('costdriver')">
                     <span class="hub-ico"><i class="fa-solid fa-receipt"></i></span>
                     <span class="hub-title">Biaya</span><span class="hub-sub" id="hubSub_costdriver">Driver</span>
                 </button>
             </div>
         </div>
+    </div>
+
+    <div id="pageSolar" class="page-section px-4 py-4 space-y-3">
+        <input type="month" id="slBulan" class="form-input" onchange="loadSolar()">
+        <div class="glass-card space-y-2">
+            <p class="sec-title">Setup Awal Bulan</p>
+            <input id="slDriver" class="form-input" placeholder="Nama driver" list="slDrivers"><datalist id="slDrivers"></datalist>
+            <select id="slNopol" class="form-input"></select>
+            <input id="slPagu" type="number" class="form-input" placeholder="PAGU bulanan (Rp)">
+            <input id="slKmAwal" type="number" class="form-input" placeholder="KM awal">
+            <button class="btn-primary" onclick="saveSolarSetup()">SAVE SETUP</button>
+        </div>
+        <div class="glass-card space-y-2">
+            <p class="sec-title">Update Harian</p>
+            <select id="slTxDriver" class="form-input"></select>
+            <select id="slTipe" class="form-input">
+                <option value="TARIK">Tarik uang solar</option>
+                <option value="KM">KM akhir (masuk garasi)</option>
+                <option value="TOPUP">Top Up jatah</option>
+                <option value="CAIR">Cairkan insentif</option>
+            </select>
+            <input id="slTgl" type="date" class="form-input">
+            <input id="slNominal" type="number" class="form-input" placeholder="Nominal Rp (Tarik / Top Up)">
+            <input id="slLiter" type="number" step="0.01" class="form-input" placeholder="Liter struk (opsional)">
+            <input id="slKm" type="number" class="form-input" placeholder="KM akhir">
+            <button class="btn-primary" id="slBtn" onclick="saveSolarTx()">SAVE</button>
+        </div>
+        <div id="slList" class="space-y-3"></div>
     </div>
 
     <!-- HALAMAN UNIT -->
@@ -2063,11 +2096,12 @@ function _rentalVisibleForRole(rental) {
 const PAGE_MAP = {
     dashboard:'pageDashboard', ops:'pageOps', fin:'pageFin', service:'pageUnit',
     history:'pageHistory', lembur:'pageLembur', payment:'pagePayment',
-    bops:'pageBops', costdriver:'pageCostdriver', profile:'pageProfile'
+    bops:'pageBops', costdriver:'pageCostdriver', profile:'pageProfile', solar:'pageSolar'
 };
-const HUB_CHILDREN = { ops:['service','history','lembur'], fin:['payment','bops','costdriver'] };
-const PAGE_PARENT  = { service:'ops', history:'ops', lembur:'ops', payment:'fin', bops:'fin', costdriver:'fin' };
+const HUB_CHILDREN = { ops:['service','history','lembur'], fin:['payment','bops','costdriver','solar'] };
+const PAGE_PARENT  = { service:'ops', history:'ops', lembur:'ops', payment:'fin', bops:'fin', costdriver:'fin', solar:'fin' };
 const PAGE_TITLE   = {
+    solar:['Finance','Jatah Solar'],
     ops:['Menu','Operasional'], fin:['Menu','Finance'], service:['Operasional','Unit Armada'],
     history:['Operasional','Riwayat Rental'], lembur:['Operasional','Rekap Lembur'],
     payment:['Finance','Invoice'], bops:['Finance','BOPS'], costdriver:['Finance','Biaya Driver'], profile:['Akun','Profil']
@@ -2123,6 +2157,7 @@ function switchPage(page) {
     if (page === 'lembur')     setTimeout(loadLemburPage, 50);
     if (page === 'bops')       setTimeout(loadBopsPage, 50);
     if (page === 'costdriver') setTimeout(loadCostDriverPage, 50);
+    if (page === 'solar')      setTimeout(initSolar, 50);
 }
 
 /* ─── SPLASH ─── */
@@ -2197,7 +2232,7 @@ const ROLE_PERMISSIONS = {
   adeevarent: { nav:['dashboard','service','history'],        hideInvoice:true, hideLembur:true, canAddRental:true,  canEdit:false, canDeleteRental:false, canVerify:true,  canPayment:false },
   logbook:    { nav:['dashboard','costdriver'],               hideInvoice:true, hideLembur:true, canAddRental:false, canEdit:false, canDeleteRental:false, canVerify:false, canPayment:false },
   finance:    { nav:['dashboard','history','payment','costdriver'], hideInvoice:false,hideLembur:true, canAddRental:false, canEdit:false, canDeleteRental:false, canVerify:false, canPayment:true  },
-  management: { nav:['dashboard','service','history','payment','lembur','bops','costdriver'], hideInvoice:false, hideLembur:false, canAddRental:true, canEdit:true, canDeleteRental:true, canVerify:true, canPayment:true },
+  management: { nav:['dashboard','service','history','payment','lembur','bops','costdriver','solar'], hideInvoice:false, hideLembur:false, canAddRental:true, canEdit:true, canDeleteRental:true, canVerify:true, canPayment:true },
   checklist:  { nav:['dashboard'],                            hideInvoice:true, hideLembur:true, canAddRental:false, canEdit:false, canDeleteRental:false, canVerify:false, canPayment:false }
 };
 
@@ -2366,7 +2401,7 @@ function applyRoleUI() {
     show('navOps', has(HUB_CHILDREN.ops));
     show('navFin', has(HUB_CHILDREN.fin));
     show('navProfile', role !== 'logbook');
-    ['service','history','lembur','payment','bops','costdriver'].forEach(k => show('hubCard_' + k, perm.nav.includes(k)));
+    ['service','history','lembur','payment','bops','costdriver','solar'].forEach(k => show('hubCard_' + k, perm.nav.includes(k)));
 
     const fab = document.getElementById('fabAddRental');
     if (fab) {
@@ -6380,6 +6415,65 @@ function _downloadPDF(base64Data, fileName) {
         console.error('_downloadPDF error:', e);
         alert('Gagal Downloading PDF: ' + e.message);
     }
+}
+
+/* ─── JATAH SOLAR ─── */
+const $sl = id => document.getElementById(id);
+function solarCall(fn, arg, ok) {
+    google.script.run.withSuccessHandler(ok)
+        .withFailureHandler(e => { $sl('slBtn').disabled = false; alert(e.message); })[fn](arg);
+}
+function initSolar() {
+    const today = new Date().toLocaleDateString('en-CA');
+    $sl('slBulan').value = $sl('slBulan').value || today.slice(0, 7);
+    $sl('slTgl').value = today;
+    $sl('slNopol').innerHTML = dbData.armada.map(a => `<option>${a.nopol}</option>`).join('');
+    google.script.run.withSuccessHandler(d => {
+        $sl('slDrivers').innerHTML = (d || []).map(n => `<option value="${n}">`).join('');
+    }).getDriverList();
+    loadSolar();
+}
+function loadSolar() {
+    $sl('slList').innerHTML = 'Memuat...';
+    solarCall('solarGet', $sl('slBulan').value, list => {
+        $sl('slTxDriver').innerHTML = list.map(s => `<option>${s.driver}</option>`).join('');
+        const warna = { 'Efisien':'#15803d', 'Wajar':'#8A5E08', 'Di Bawah Wajar':'#dc2626' };
+        const row = (a, b) => `<div class="vinfo-row"><span class="vinfo-label">${a}</span><span class="vinfo-value">${b}</span></div>`;
+        $sl('slList').innerHTML = list.map(s => `<div class="glass-card">
+            <b>${s.driver} · ${s.nopol}</b>
+            <p style="font-weight:700;color:${warna[s.status] || '#888'}">${s.status} ${s.rasio ? '(' + s.rasio + ' km/L)' : ''}</p>
+            ${row('PAGU + Top Up', fmtRupiah(s.pagu + s.topup))}
+            ${row('Sudah ditarik', fmtRupiah(s.tarik))}
+            ${row('Sisa jatah', fmtRupiah(s.sisa))}
+            ${row('Potensi insentif', fmtRupiah(s.insentif))}
+            ${row('KM / Liter', s.km + ' km / ' + s.liter.toFixed(1) + ' L')}
+            <details><summary>Riwayat (${s.tx.length})</summary>${s.tx.map(t =>
+                row(t.tgl + ' ' + t.tipe, (t.tipe === 'KM' ? t.km : fmtRupiah(t.nominal)) +
+                ` <button onclick="hapusSolar('${t.id}')">✕</button>`)).join('')}</details>
+        </div>`).join('') || 'Belum ada setup bulan ini';
+    });
+}
+function saveSolarSetup() {
+    solarCall('solarSetup', {
+        bulan: $sl('slBulan').value, driver: $sl('slDriver').value.trim(), nopol: $sl('slNopol').value,
+        pagu: Number($sl('slPagu').value), kmAwal: Number($sl('slKmAwal').value)
+    }, () => { showToastSuccess('Setup tersimpan'); loadSolar(); });
+}
+function saveSolarTx() {
+    $sl('slBtn').disabled = true;
+    solarCall('solarTx', {
+        driver: $sl('slTxDriver').value, tipe: $sl('slTipe').value, tanggal: $sl('slTgl').value,
+        nominal: $sl('slNominal').value, liter: $sl('slLiter').value, km: $sl('slKm').value,
+        oleh: currentUser.name
+    }, () => {
+        $sl('slBtn').disabled = false;
+        ['slNominal','slLiter','slKm'].forEach(i => $sl(i).value = '');
+        $sl('slBulan').value = $sl('slTgl').value.slice(0, 7);
+        showToastSuccess('Tersimpan'); loadSolar();
+    });
+}
+function hapusSolar(id) {
+    if (confirm('Hapus transaksi ini?')) solarCall('solarHapus', id, loadSolar);
 }
 
 /* ─── COST DRIVER (Pengeluaran Harian Driver) ─── */
